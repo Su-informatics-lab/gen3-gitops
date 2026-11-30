@@ -65,7 +65,7 @@ karpenter-crds:
   enabled: true
   usaAlias: true # Temporary workaround for an upstream chart/template typo; remove after upgrading to a chart version that correctly uses `useAlias` only.
   useAlias: true
-  alias: "al2023@v20261003"
+  alias: "al2023@v20261119"
   selectorTag: ardac1prd
   migration: true
   default:
