@@ -1,0 +1,202 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gen3-gaipo1prd
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - path: helm/gen3
+      repoURL: https://github.com/uc-cdis/gen3-helm
+      targetRevision: e71699732172d6822ea4a4cf07f5a615d74bab08
+      helm:
+        releaseName: gen3
+        valueFiles:
+          - $values/gaipo1prd/ipo.sulab.io/values.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+    - path: gaipo1prd/ipo.sulab.io/manifests
+      repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: arborist-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: audit-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: audit-g3auto
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-config
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-creds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-google-app-creds-secret
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-google-storage-creds-secret
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-jwt-keys
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: fence-secret
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: indexd-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: indexd-service-creds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: indexd-settings
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: manifestservice-g3auto
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: metadata-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: metadata-g3auto
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: peregrine-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: peregrine-secret
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: sheepdog-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: sheepdog-secret
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: wts-dbcreds
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: wts-g3auto
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: ""
+      kind: Secret
+      name: wts-oidc-client
+      jqPathExpressions:
+        - .data
+        - .stringData
+    - group: batch
+      kind: Job
+      name: indexd-userdb
+      jsonPointers:
+        - /spec
+    - group: apps
+      kind: Deployment
+      name: fence-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/secretconfig"
+    - group: apps
+      kind: Deployment
+      name: metadata-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/config"
+    - group: apps
+      kind: Deployment
+      name: portal-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/config"
+    - group: apps
+      kind: Deployment
+      name: presigned-url-fence-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/secretconfig"
+    - group: apps
+      kind: Deployment
+      name: revproxy-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/config"
+    - group: apps
+      kind: Deployment
+      name: wts-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."checksum/secretconfig"
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+      - RespectIgnoreDifferences=true

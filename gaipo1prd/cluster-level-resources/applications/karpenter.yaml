@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - chart: karpenter
+      repoURL: public.ecr.aws/karpenter
+      targetRevision: 1.0.8
+      helm:
+        releaseName: karpenter
+        valueFiles:
+          - $values/gaipo1prd/cluster-values/karpenter.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: karpenter
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

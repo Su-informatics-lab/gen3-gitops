@@ -1,0 +1,8 @@
+controller:
+  serviceAccount:
+    create: true
+    name: ebs-csi-controller-sa
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::066964538924:role/gaipo-prod-one-ebs-csi-controller-sa
+
+storageClasses: []
