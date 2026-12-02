@@ -8,6 +8,9 @@ audit:
     createK8sAuditSecret: true
     auditG3auto: gaipo-prod-one-default-audit-g3auto
     dbcreds: gaipo-prod-one-default-audit-creds
+hatchery:
+  externalSecrets:
+    createK8sStataSecret: true
 etl:
   enabled: true
   etlMapping:
