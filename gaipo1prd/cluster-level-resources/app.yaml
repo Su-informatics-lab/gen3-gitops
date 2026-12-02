@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-level-resources
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+    targetRevision: main
+    path: gaipo1prd/cluster-level-resources/applications
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

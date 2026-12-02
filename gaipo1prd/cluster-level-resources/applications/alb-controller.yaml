@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alb-controller
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - chart: aws-load-balancer-controller
+      repoURL: https://aws.github.io/eks-charts
+      targetRevision: 1.13.0
+      helm:
+        releaseName: aws-load-balancer-controller
+        valueFiles:
+          - $values/gaipo1prd/cluster-values/alb-controller.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

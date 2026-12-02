@@ -1,0 +1,19 @@
+enableNetworkPolicy: false
+originalMatchLabels: true
+
+image:
+  region: us-east-1
+  tag: v1.21.2-eksbuild.2
+
+init:
+  image:
+    region: us-east-1
+    tag: v1.21.2-eksbuild.2
+
+nodeAgent:
+  image:
+    region: us-east-1
+
+env:
+  ANNOTATE_POD_IP: "true"
+  VPC_CNI_VERSION: v1.21.2-eksbuild.2

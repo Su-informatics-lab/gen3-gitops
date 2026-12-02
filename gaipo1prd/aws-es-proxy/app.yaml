@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-es-proxy-gaipo1prd
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - path: helm/aws-es-proxy
+      repoURL: https://github.com/uc-cdis/gen3-helm
+      targetRevision: d5776a591eef7bc221ee2d6ea7ceb08e39b68531
+      helm:
+        releaseName: aws-es-proxy
+        valueFiles:
+          - $values/gaipo1prd/aws-es-proxy/values.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

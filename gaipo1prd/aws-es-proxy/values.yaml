@@ -1,0 +1,28 @@
+esEndpoint: vpc-gaipo-prod-one-gen3-metadata-6wbuoezerr36oohvk3qfygk2mq.us-east-1.es.amazonaws.com
+
+global:
+  aws:
+    enabled: true
+    region: us-east-1
+  dev: false
+  environment: gaipo-prod-one
+
+image:
+  tag: v1.3.1
+
+replicaCount: 1
+
+resources:
+  limits:
+    memory: 2Gi
+  requests:
+    cpu: 100m
+    memory: 250Mi
+
+secrets: {}
+
+serviceAccount:
+  create: true
+  name: aws-es-proxy-sa
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::066964538924:role/gen3-service/gaipo-prod-one-esproxy-sa

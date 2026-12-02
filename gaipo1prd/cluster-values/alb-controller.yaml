@@ -1,0 +1,4 @@
+clusterName: gaipo-prod-one
+serviceAccount:
+  create: false
+  name: aws-load-balancer-controller

@@ -1,0 +1,21 @@
+controller:
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 1
+      memory: 1Gi
+
+dnsPolicy: Default
+
+serviceAccount:
+  create: true
+  name: karpenter
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::066964538924:role/gaipo-prod-one-karpenter-sa
+
+settings:
+  clusterEndpoint: https://4D9D1F60570270759106029EFB36516C.gr7.us-east-1.eks.amazonaws.com
+  clusterName: gaipo-prod-one
+  interruptionQueue: gaipo-prod-one-gaipo-prod-one

@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: coredns
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - chart: coredns
+      repoURL: https://coredns.github.io/helm
+      targetRevision: 1.43.1
+      helm:
+        releaseName: coredns
+        valueFiles:
+          - $values/gaipo1prd/cluster-values/coreDNS.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

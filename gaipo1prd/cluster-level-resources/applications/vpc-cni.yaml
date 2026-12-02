@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vpc-cni
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - chart: aws-vpc-cni
+      repoURL: https://aws.github.io/eks-charts
+      targetRevision: 1.21.2
+      helm:
+        releaseName: vpc-cni
+        valueFiles:
+          - $values/gaipo1prd/cluster-values/vpc-cni.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
