@@ -171,6 +171,8 @@ spec:
       name: fence-deployment
       jqPathExpressions:
         - .spec.template.metadata.annotations."checksum/secretconfig"
+        # Preserve the live JWT key copy step missing from Fence 0.1.61.
+        - .spec.template.spec.initContainers[0].args
     - group: apps
       kind: Deployment
       name: metadata-deployment
