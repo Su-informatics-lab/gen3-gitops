@@ -8,6 +8,9 @@ audit:
     createK8sAuditSecret: true
     auditG3auto: gaipo-prod-one-default-audit-g3auto
     dbcreds: gaipo-prod-one-default-audit-creds
+hatchery:
+  externalSecrets:
+    createK8sStataSecret: true
 etl:
   enabled: true
   etlMapping:
@@ -269,7 +272,7 @@ fence:
     \    - audit_reader\n    - ipo_admin\n"
   image:
     repository: quay.io/cdis/fence
-    tag: master@sha256:dd1402c41c519c1b6037482fd20942e09eed2971d5ec29fc6b6e2dfe77808ed9
+    tag: master@sha256:a498af334cde08fd98ee72e91a4adf9afa051776283acd84c4cf2cb51fa2f486
   replicaCount: 2
   externalSecrets:
     createK8sFenceConfigSecret: true
