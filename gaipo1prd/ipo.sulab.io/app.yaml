@@ -178,6 +178,11 @@ spec:
       name: indexd-userdb
       jsonPointers:
         - /spec
+    - group: batch
+      kind: Job
+      name: useryaml
+      jsonPointers:
+        - /spec
     - group: apps
       kind: Deployment
       name: fence-deployment
