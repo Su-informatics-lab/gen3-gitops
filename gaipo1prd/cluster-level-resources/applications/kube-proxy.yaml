@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-proxy
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - path: gaipo1prd/cluster-level-resources/resources/kube-proxy
+      repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      helm:
+        releaseName: kube-proxy
+        valueFiles:
+          - $values/gaipo1prd/cluster-values/kube-proxy.yaml
+    - repoURL: https://github.com/Su-informatics-lab/gen3-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  ignoreDifferences:
+    - group: apps
+      kind: DaemonSet
+      name: kube-proxy
+      jsonPointers:
+        - /metadata/annotations/deprecated.daemonset.template.generation
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+      - RespectIgnoreDifferences=true
