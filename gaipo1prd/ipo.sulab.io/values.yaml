@@ -272,7 +272,7 @@ fence:
     \    - audit_reader\n    - ipo_admin\n"
   image:
     repository: quay.io/cdis/fence
-    tag: master@sha256:a498af334cde08fd98ee72e91a4adf9afa051776283acd84c4cf2cb51fa2f486
+    tag: 16.0.0@sha256:03591b9022a9fb104c6a5744248f059fd3d2608645b4bd9bd09f34de05ca4b94
   replicaCount: 2
   externalSecrets:
     createK8sFenceConfigSecret: true
