@@ -2,7 +2,7 @@ cluster: gaipo1prd
 eksClusterName: gaipo-prod-one
 accountNumber: "066964538924"
 awsRegion: us-east-1
-kubernetesVersion: "1.35"
+kubernetesVersion: "1.36"
 
 components:
   albController: "1.13.4"
@@ -12,6 +12,6 @@ components:
   ebsCsiDriver: "v1.68.1"
   externalSecrets: "0.14.0"
   karpenter: "1.14.0"
-  kubeProxy: "v1.35.3-eksbuild.69"
+  kubeProxy: "v1.36.0-eksbuild.65"
   vpcCniChart: "1.22.4"
   vpcCniImage: "v1.22.4-eksbuild.14"
