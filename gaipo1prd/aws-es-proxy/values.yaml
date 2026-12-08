@@ -2,6 +2,7 @@ esEndpoint: vpc-gaipo-prod-one-gen3-metadata-6wbuoezerr36oohvk3qfygk2mq.us-east-
 
 global:
   aws:
+    awsEsProxyRoleArn: arn:aws:iam::066964538924:role/gen3-service/gaipo-prod-one-esproxy-sa
     enabled: true
     region: us-east-1
   dev: false

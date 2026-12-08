@@ -1,0 +1,6 @@
+apiVersion: v2
+name: gaipo-kube-proxy
+description: GitOps adoption of the GAIPO self-managed EKS kube-proxy DaemonSet
+type: application
+version: 0.1.0
+appVersion: "1.35"
