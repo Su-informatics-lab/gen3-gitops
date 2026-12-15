@@ -1954,6 +1954,7 @@ etl:
           - name: days_to_aki
           - name: days_to_death
           - name: vital_status
+          - name: baseline_meld_score
         parent_props:
           - path: studies[study_name, study_id:submitter_id]
         flatten_props:
