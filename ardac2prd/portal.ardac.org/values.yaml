@@ -274,7 +274,7 @@ portal:
   replicaCount: 2
   image:
     repository: bearbbhao/ardac-portal
-    tag: "1_9_0"
+    tag: "1_9_1"
   gitops:
     json: |
       {
@@ -558,6 +558,7 @@ portal:
                 {
                   "title": "Outcome",
                   "fields": [
+                    "baseline_meld_score",
                     "aki_status",
                     "days_to_aki",
                     "days_90_survival",
@@ -600,7 +601,8 @@ portal:
                 "days_180_survival",
                 "days_to_death",
                 "vital_status",
-                "laboratory_test"
+                "laboratory_test",
+                "baseline_meld_score"
               ]
             },
             "dropdowns": {},
