@@ -153,7 +153,16 @@ spec:
               args:
                 - -c
                 - |
-                  trap 'echo $? > /usr/share/pod/exit' EXIT SIGTERM SIGINT SIGHUP
+                  publish_exit_code() {
+                    exit_code=$?
+                    temporary_file="/usr/share/pod/exit.$$"
+                    printf '%s\n' "$exit_code" > "$temporary_file"
+                    mv "$temporary_file" /usr/share/pod/exit
+                  }
+                  trap publish_exit_code EXIT
+                  trap 'exit 143' SIGTERM
+                  trap 'exit 130' SIGINT
+                  trap 'exit 129' SIGHUP
                   if [ -f "/tube/gen3/tube/fence-user.yaml" ]; then
                     cp /tube/gen3/tube/fence-user.yaml /tube/gen3/tube/user.yaml
                     echo "Using Fence usersync user.yaml."
@@ -175,9 +184,6 @@ spec:
                     python run_config.py && python -c 'import os, sys; import tube.settings as settings; settings.ES_CONNECTION_CONFIG["timeout"] = int(os.environ["ES_CLIENT_TIMEOUT"]); import run_etl; sys.argv = ["run_etl.py"]; run_etl.main()'
                   fi
                   exitcode=$?
-
-                  echo "Writing exit code to signal file to let spark die"
-                  echo "$exitcode" > /usr/share/pod/exit
 
                   if [[ "${slackWebHook}" != 'None' ]]; then
                     if [[ $exitcode == 1 ]]; then
@@ -284,6 +290,10 @@ spec:
                   done
 
                   exit_code=$(cat /usr/share/pod/exit)
+                  if ! [[ "$exit_code" =~ ^[0-9]+$ ]]; then
+                    echo "Invalid ETL exit code '$exit_code'; skipping Guppy restart."
+                    exit 1
+                  fi
                   if [ "$exit_code" != "0" ]; then
                     echo "ETL exited with code $exit_code; skipping Guppy restart."
                     exit 0
@@ -293,7 +303,8 @@ spec:
                   api_url="https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT_HTTPS}/apis/apps/v1/namespaces/${POD_NAMESPACE}/deployments/guppy-deployment"
                   attempt=1
                   while [ "$attempt" -le 5 ]; do
-                    if curl --fail --silent --show-error \
+                    if curl --connect-timeout 10 --max-time 30 \
+                      --fail --silent --show-error \
                       --output /dev/null \
                       --cacert /var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
                       --header "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
