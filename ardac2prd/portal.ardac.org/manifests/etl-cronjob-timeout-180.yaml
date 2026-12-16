@@ -1,0 +1,370 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: etl-cronjob-timeout-180
+  namespace: default
+data:
+  # Keep this aligned with global.dictionaryUrl in ../values.yaml.
+  DICTIONARY_URL: https://dictionary.ardac.org/2.6.0/schema.json
+  ES_CLIENT_TIMEOUT: "180"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: etl-guppy-restarter
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: etl-guppy-restarter
+  namespace: default
+rules:
+  - apiGroups:
+      - apps
+    resources:
+      - deployments
+    resourceNames:
+      - guppy-deployment
+    verbs:
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: etl-guppy-restarter
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: etl-guppy-restarter
+subjects:
+  - kind: ServiceAccount
+    name: etl-guppy-restarter
+    namespace: default
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etl-cronjob-timeout-180
+  namespace: default
+spec:
+  concurrencyPolicy: Allow
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app: gen3job
+        spec:
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - preference:
+                    matchExpressions:
+                      - key: karpenter.sh/capacity-type
+                        operator: In
+                        values:
+                          - on-demand
+                  weight: 100
+                - preference:
+                    matchExpressions:
+                      - key: eks.amazonaws.com/capacityType
+                        operator: In
+                        values:
+                          - ONDEMAND
+                  weight: 99
+          containers:
+            - name: gen3-spark
+              image: quay.io/cdis/gen3-spark:master
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/bash
+              args:
+                - -c
+                - |
+                  python run_config.py
+                  hdfs namenode -format
+                  hdfs --daemon start namenode
+                  hdfs --daemon start datanode
+                  yarn --daemon start resourcemanager
+                  yarn --daemon start nodemanager
+                  hdfs dfsadmin -safemode leave
+                  hdfs dfs -mkdir /result
+                  hdfs dfs -mkdir /jars
+                  hdfs dfs -mkdir /archive
+                  /spark/sbin/start-all.sh
+                  while true; do
+                    if [ -f "/usr/share/pod/exit" ]; then
+                      exit_code=$(cat /usr/share/pod/exit)
+                      if [[ "$exit_code" =~ ^[0-9]+$ ]]; then
+                        echo "Exiting with exit code $exit_code"
+                        exit "$exit_code"
+                      fi
+                      exit 1
+                    fi
+                    sleep 5
+                  done
+              env:
+                - name: DICTIONARY_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      key: DICTIONARY_URL
+                      name: etl-cronjob-timeout-180
+                - name: HADOOP_URL
+                  value: hdfs://0.0.0.0:9000
+                - name: HADOOP_HOST
+                  value: 0.0.0.0
+              ports:
+                - containerPort: 22
+                  protocol: TCP
+                - containerPort: 9000
+                  protocol: TCP
+                - containerPort: 8030
+                  protocol: TCP
+                - containerPort: 8031
+                  protocol: TCP
+                - containerPort: 8032
+                  protocol: TCP
+                - containerPort: 7077
+                  protocol: TCP
+              readinessProbe:
+                failureThreshold: 3
+                periodSeconds: 10
+                successThreshold: 1
+                tcpSocket:
+                  port: 9000
+                timeoutSeconds: 1
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 2Gi
+              volumeMounts:
+                - mountPath: /usr/share/pod
+                  name: signal-volume
+                  readOnly: true
+            - name: tube
+              image: quay.io/cdis/tube:master
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/bash
+              args:
+                - -c
+                - |
+                  publish_exit_code() {
+                    exit_code=$?
+                    temporary_file="/usr/share/pod/exit.$$"
+                    printf '%s\n' "$exit_code" > "$temporary_file"
+                    mv "$temporary_file" /usr/share/pod/exit
+                  }
+                  trap publish_exit_code EXIT
+                  trap 'exit 143' SIGTERM
+                  trap 'exit 130' SIGINT
+                  trap 'exit 129' SIGHUP
+                  if [ -f "/tube/gen3/tube/fence-user.yaml" ]; then
+                    cp /tube/gen3/tube/fence-user.yaml /tube/gen3/tube/user.yaml
+                    echo "Using Fence usersync user.yaml."
+                  else
+                    cp /tube/gen3/tube/useryaml-user.yaml /tube/gen3/tube/user.yaml
+                    echo "Using Fence useryaml."
+                  fi
+                  while ! bash -c "echo >/dev/tcp/localhost/9000"; do
+                    echo "Spark is not ready on port 9000... waiting for 10 seconds."
+                    sleep 10
+                  done
+
+                  echo "Port 9000 is now open. Continuing with the script..."
+                  if [[ $ETL_FORCED != "false" ]]; then
+                    echo "Running Tube ETL with OpenSearch client timeout ${ES_CLIENT_TIMEOUT}s --force"
+                    python run_config.py && python -c 'import os, sys; import tube.settings as settings; settings.ES_CONNECTION_CONFIG["timeout"] = int(os.environ["ES_CLIENT_TIMEOUT"]); import run_etl; sys.argv = ["run_etl.py", "--force"]; run_etl.main()'
+                  else
+                    echo "Running Tube ETL with OpenSearch client timeout ${ES_CLIENT_TIMEOUT}s"
+                    python run_config.py && python -c 'import os, sys; import tube.settings as settings; settings.ES_CONNECTION_CONFIG["timeout"] = int(os.environ["ES_CLIENT_TIMEOUT"]); import run_etl; sys.argv = ["run_etl.py"]; run_etl.main()'
+                  fi
+                  exitcode=$?
+
+                  if [[ "${slackWebHook}" != 'None' ]]; then
+                    if [[ $exitcode == 1 ]]; then
+                      curl -X POST --data-urlencode "payload={\"text\": \"JOBFAIL: ETL job on ${gen3Env}\"}" "${slackWebHook}"
+                    else
+                      curl -X POST --data-urlencode "payload={\"text\": \"JOBSUCCESS: ETL job on ${gen3Env}\"}" "${slackWebHook}"
+                    fi
+                  fi
+
+                  echo "Exit code: $exitcode"
+                  exit "$exitcode"
+              env:
+                - name: DB_HOST
+                  valueFrom:
+                    secretKeyRef:
+                      key: host
+                      name: sheepdog-dbcreds
+                - name: DB_DATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      key: database
+                      name: sheepdog-dbcreds
+                - name: DB_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      key: username
+                      name: sheepdog-dbcreds
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: password
+                      name: sheepdog-dbcreds
+                - name: DB_PORT
+                  valueFrom:
+                    secretKeyRef:
+                      key: port
+                      name: sheepdog-dbcreds
+                - name: DICTIONARY_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      key: DICTIONARY_URL
+                      name: etl-cronjob-timeout-180
+                - name: HADOOP_URL
+                  value: hdfs://localhost:9000
+                - name: ES_URL
+                  value: gen3-elasticsearch-master
+                - name: HADOOP_HOST
+                  value: localhost
+                - name: HADOOP_CLIENT_OPTS
+                  value: -Xmx1g
+                - name: SPARK_EXECUTOR_MEMORY
+                  value: 8g
+                - name: SPARK_DRIVER_MEMORY
+                  value: 8g
+                - name: XDG_DATA_HOME
+                  value: /tube
+                - name: ETL_FORCED
+                  value: "TRUE"
+                - name: gen3Env
+                  value: new.portal.ardac.org
+                - name: slackWebHook
+                  valueFrom:
+                    secretKeyRef:
+                      key: slack_webhook
+                      name: slack-webhook
+                      optional: true
+                - name: ES_CLIENT_TIMEOUT
+                  valueFrom:
+                    configMapKeyRef:
+                      key: ES_CLIENT_TIMEOUT
+                      name: etl-cronjob-timeout-180
+              ports:
+                - containerPort: 80
+                  protocol: TCP
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 2Gi
+              volumeMounts:
+                - mountPath: /tube/gen3/tube
+                  name: emptydir
+                - mountPath: /usr/share/pod
+                  name: signal-volume
+                - mountPath: /tube/gen3/tube/etlMapping.yaml
+                  name: etl-mapping
+                  readOnly: true
+                  subPath: etlMapping.yaml
+                - mountPath: /tube/gen3/tube/fence-user.yaml
+                  name: fence-usersync-yaml
+                  subPath: user.yaml
+                - mountPath: /tube/gen3/tube/useryaml-user.yaml
+                  name: fence-useryaml
+                  subPath: useryaml
+            - name: guppy-restarter
+              image: quay.io/cdis/tube:master
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/bash
+              args:
+                - -c
+                - |
+                  while [ ! -f /usr/share/pod/exit ]; do
+                    sleep 5
+                  done
+
+                  exit_code=$(cat /usr/share/pod/exit)
+                  if ! [[ "$exit_code" =~ ^[0-9]+$ ]]; then
+                    echo "Invalid ETL exit code '$exit_code'; skipping Guppy restart."
+                    exit 1
+                  fi
+                  if [ "$exit_code" != "0" ]; then
+                    echo "ETL exited with code $exit_code; skipping Guppy restart."
+                    exit 0
+                  fi
+
+                  patch=$(printf '{"spec":{"template":{"metadata":{"annotations":{"gitops.sulab.io/last-successful-etl":"%s"}}}}}' "$POD_UID")
+                  api_url="https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT_HTTPS}/apis/apps/v1/namespaces/${POD_NAMESPACE}/deployments/guppy-deployment"
+                  attempt=1
+                  while [ "$attempt" -le 5 ]; do
+                    if curl --connect-timeout 10 --max-time 30 \
+                      --fail --silent --show-error \
+                      --output /dev/null \
+                      --cacert /var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
+                      --header "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
+                      --header "Content-Type: application/merge-patch+json" \
+                      --request PATCH \
+                      --data "$patch" \
+                      "$api_url"; then
+                      echo "Triggered Guppy rollout for successful ETL pod $POD_UID."
+                      exit 0
+                    fi
+                    echo "Guppy restart attempt $attempt failed; retrying."
+                    attempt=$((attempt + 1))
+                    sleep 5
+                  done
+
+                  echo "ETL succeeded, but the Guppy restart failed."
+                  exit 1
+              env:
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: POD_UID
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.uid
+              resources:
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+              volumeMounts:
+                - mountPath: /usr/share/pod
+                  name: signal-volume
+                  readOnly: true
+          dnsPolicy: ClusterFirst
+          restartPolicy: Never
+          serviceAccountName: etl-guppy-restarter
+          shareProcessNamespace: true
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - emptyDir: {}
+              name: emptydir
+            - emptyDir: {}
+              name: signal-volume
+            - configMap:
+                defaultMode: 420
+                name: etl-mapping
+              name: etl-mapping
+            - configMap:
+                defaultMode: 484
+                name: fence
+                optional: true
+              name: fence-usersync-yaml
+            - configMap:
+                defaultMode: 484
+                name: useryaml
+              name: fence-useryaml
+  schedule: '*/30 * * * *'
+  successfulJobsHistoryLimit: 3
+  suspend: true
