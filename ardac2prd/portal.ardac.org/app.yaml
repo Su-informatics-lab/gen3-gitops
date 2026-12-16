@@ -16,6 +16,9 @@ spec:
     - repoURL: 'https://github.com/Su-informatics-lab/gen3-gitops.git'
       targetRevision: main
       ref: values
+    - path: ardac2prd/portal.ardac.org/manifests
+      repoURL: 'https://github.com/Su-informatics-lab/gen3-gitops.git'
+      targetRevision: main
   destination:
     server: "https://kubernetes.default.svc"
     namespace: default
@@ -25,6 +28,11 @@ spec:
       name: indexd-userdb
       jsonPointers:
         - /spec
+    - group: apps
+      kind: Deployment
+      name: guppy-deployment
+      jqPathExpressions:
+        - .spec.template.metadata.annotations."gitops.sulab.io/last-successful-etl"
   syncPolicy:
     syncOptions:
       - CreateNamespace=true
