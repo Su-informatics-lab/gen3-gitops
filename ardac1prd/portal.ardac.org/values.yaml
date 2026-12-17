@@ -1858,6 +1858,9 @@ requestor:
 revproxy:
   enabled: true
   replicaCount: 4
+  ingress:
+    aws:
+      sslPolicy: "ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09"
   image:
     repository: quay.io/cdis/nginx
     tag: "2026.10"
