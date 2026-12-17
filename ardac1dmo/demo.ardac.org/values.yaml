@@ -1332,6 +1332,9 @@ requestor:
 revproxy:
   enabled: true
   replicaCount: 2
+  ingress:
+    aws:
+      sslPolicy: "ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09"
   autoscaling:
     enabled: false
     minReplicas: 2
