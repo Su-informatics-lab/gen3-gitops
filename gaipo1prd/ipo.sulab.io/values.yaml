@@ -620,6 +620,9 @@ portal:
   replicaCount: 2
 revproxy:
   replicaCount: 2
+  ingress:
+    aws:
+      sslPolicy: "ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09"
 sheepdog:
   image:
     tag: stable
